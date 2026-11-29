@@ -1,1 +1,623 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
 
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 16px 14px;
+      color: #fff8e9;
+      font-family: Georgia, serif;
+      background:
+        radial-gradient(ellipse at top, #315c76 0%, #142b43 48%, #091522 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .snow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .5;
+      background-image:
+        radial-gradient(2px 2px at 20% 30%, white 99%, transparent),
+        radial-gradient(2px 2px at 70% 20%, white 99%, transparent),
+        radial-gradient(3px 3px at 50% 70%, white 99%, transparent),
+        radial-gradient(2px 2px at 85% 85%, white 99%, transparent);
+      background-size: 180px 180px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 540px;
+      position: relative;
+      padding: 22px 20px;
+      border: 1px solid #d5bd83;
+      border-radius: 20px;
+      background: rgba(8, 24, 39, .92);
+      box-shadow: 0 15px 50px #0008;
+      text-align: center;
+    }
+
+    .icon { font-size: 40px; line-height: 1.1; }
+    h1 { color: #f4d58b; font-size: 26px; margin: 10px 0; }
+    h2 { color: #f4d58b; font-size: 20px; margin: 8px 0; }
+    p { line-height: 1.5; font-size: 16px; margin: 8px 0; }
+
+    .intro {
+      font-style: italic;
+      color: #f6e8c7;
+      margin: 18px 0;
+    }
+
+    .question {
+      font-size: 18px;
+      line-height: 1.45;
+      margin: 14px 0;
+      color: #fff;
+      font-weight: bold;
+      white-space: pre-line;
+    }
+
+    button {
+      width: 100%;
+      display: block;
+      padding: 12px 14px;
+      margin: 8px 0;
+      border: 1px solid #c8b47f;
+      border-radius: 12px;
+      background: #203d55;
+      color: white;
+      font-size: 17px;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      background: #365b73;
+    }
+
+    button:disabled {
+      opacity: .72;
+      cursor: not-allowed;
+    }
+
+    #answers button:disabled {
+      opacity: .45;
+    }
+
+    .main {
+      background: #a63d35;
+      border: none;
+      color: white;
+      font-weight: bold;
+    }
+
+    .main:hover:not(:disabled) {
+      background: #c04940;
+    }
+
+    .draw-box {
+      margin: 10px 0;
+    }
+
+    .palette {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .color-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      margin: 0;
+      border-radius: 50%;
+      border: 2px solid #fff8e9;
+      flex: 0 0 auto;
+    }
+
+    .color-btn.active {
+      transform: scale(1.15);
+      box-shadow: 0 0 10px #f4d58b;
+      border-color: #f4d58b;
+    }
+
+    .clear-btn {
+      width: auto;
+      padding: 6px 12px;
+      margin: 0;
+      font-size: 14px;
+      background: #172d40;
+      border-color: #9e8c5e;
+    }
+
+    canvas {
+      width: 100%;
+      max-width: 440px;
+      height: 240px;
+      background: #0d1f30;
+      border: 2px solid #d5bd83;
+      border-radius: 14px;
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+      margin: 0 auto 10px auto;
+    }
+
+    .nav-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(213, 189, 131, 0.35);
+    }
+
+    .nav-btn {
+      flex: 1;
+      width: auto;
+      margin: 0;
+      padding: 11px 12px;
+      font-size: 15px;
+      font-weight: bold;
+      background: #1b364d;
+      border: 1px solid #d5bd83;
+      color: #fff8e9;
+    }
+
+    .solved-badge {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(244, 213, 139, 0.16);
+      border: 1px solid #d5bd83;
+      color: #f4d58b;
+      font-size: 13px;
+    }
+
+    .message {
+      min-height: 24px;
+      margin-top: 12px;
+      color: #f4d58b;
+      font-size: 15px;
+    }
+
+    #timer {
+      margin-top: 8px;
+      color: #ffb8b0;
+      font-size: 15px;
+      font-weight: bold;
+    }
+
+    .letter {
+      font-size: 80px;
+      color: #f4d58b;
+      margin: 15px;
+      text-shadow: 0 0 20px #f4d58b;
+    }
+
+    .clue {
+      padding: 18px;
+      margin-top: 20px;
+      border: 1px dashed #d5bd83;
+      border-radius: 12px;
+      line-height: 1.7;
+      color: #fff0c8;
+    }
+
+    .hidden { display: none; }
+    .small { font-size: 13px; color: #c3d2dc; margin: 4px 0; }
+  </style>
+</head>
+
+<body>
+<div class="snow"></div>
+
+<main class="card">
+  <section id="intro">
+    <div class="icon">🎨 🎄 ❄️</div>
+    <h1>A kreatív manók műhelye</h1>
+    <p class="intro">
+      „Már majdnem célba értetek! A Mikulás utolsó próbája a kreativitásotokat teszi próbára!”
+    </p>
+    <p>Három próba vár rátok, hogy megkapjátok a titkos betűt és a következő nyomot.</p>
+    <button class="main" onclick="startGame()">Küldetés indul! 🎄</button>
+  </section>
+
+  <section id="game" class="hidden">
+    <div class="icon">🔐</div>
+    <p class="small" id="progress"></p>
+    <div id="solvedInfo" class="solved-badge hidden">✓ Már megoldott feladat (csak megtekintés)</div>
+    <h2 id="questionTitle"></h2>
+    <div class="question" id="sequence"></div>
+    <div id="answers"></div>
+    <div class="message" id="message"></div>
+    <div id="timer" class="hidden"></div>
+    <div class="nav-row" id="navRow">
+      <button type="button" id="prevBtn" class="nav-btn" onclick="goPrev()">← Előző feladat</button>
+      <button type="button" id="nextBtn" class="nav-btn" onclick="goNext()">Következő feladat →</button>
+    </div>
+  </section>
+
+  <section id="finish" class="hidden">
+    <div class="icon">✨ 🎁 ✨</div>
+    <h1>Sikerült megfejteni!</h1>
+    <p>Feloldott betű:</p>
+    <div class="letter">S</div>
+    <p><strong>Következő állomás nyoma:</strong></p>
+    <div class="clue">
+      „Ahol csendben pihennek a mesék, történetek és a Mikulás nagy ajándéklistája...
+      Keressétek az iskola könyvtárát!”
+    </div>
+    <p>Ügyesek voltatok, manócsapat! 🎅</p>
+  </section>
+</main>
+
+<script>
+const questions = [
+  {
+    type: "choice",
+    title: "1. kérdés – Kakukktojás",
+    sequence: "Melyik nem illik a karácsonyi díszek közé?",
+    answers: ["Csillag", "Gömb", "Girland", "Napernyő"],
+    correct: "Napernyő"
+  },
+  {
+    type: "choice",
+    title: "2. kérdés",
+    sequence: "Egy karácsonyfán 4 piros, 6 arany és 5 kék gömb van. Hány gömb díszíti összesen?",
+    answers: ["12", "14", "15", "16"],
+    correct: "15"
+  },
+  {
+    type: "draw",
+    title: "3. feladat – Rajzolás",
+    sequence: "„Rajzoljatok egy karácsonyfát, amelyen legalább háromféle dísz van, a tetején csillag ragyog, alatta pedig egy ajándék várja a Mikulást!”"
+  }
+];
+
+let current = 0; // A legelső még meg nem oldott feladat indexe
+let viewing = 0; // Az éppen megjelenített feladat indexe
+let lockedUntil = 0;
+try {
+  lockedUntil = Number(localStorage.getItem("artLock") || 0);
+} catch (e) {
+  lockedUntil = 0;
+}
+let timerInterval = null;
+let audioCtx = null;
+let savedDrawingData = null;
+
+function getAudioContext() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function playTone(freq, startTime, duration, type, volume) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, startTime);
+
+  gain.gain.setValueAtTime(0.001, startTime);
+  gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start(startTime);
+  osc.stop(startTime + duration + 0.02);
+}
+
+function playSuccessSound() {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  playTone(523.25, now, 0.14, "triangle", 0.18);
+  playTone(659.25, now + 0.11, 0.14, "triangle", 0.18);
+  playTone(783.99, now + 0.22, 0.26, "triangle", 0.20);
+}
+
+function playErrorSound() {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  playTone(220, now, 0.18, "sawtooth", 0.12);
+  playTone(155, now + 0.14, 0.26, "sawtooth", 0.12);
+}
+
+function startGame() {
+  getAudioContext();
+  document.getElementById("intro").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  viewing = current;
+  showQuestion();
+}
+
+function goPrev() {
+  if (viewing > 0) {
+    viewing--;
+    showQuestion();
+  }
+}
+
+function goNext() {
+  if (viewing < current && viewing < questions.length - 1) {
+    viewing++;
+    showQuestion();
+  }
+}
+
+function updateNavButtons() {
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+
+  prevBtn.disabled = viewing <= 0;
+  nextBtn.disabled = viewing >= current || viewing >= questions.length - 1;
+}
+
+function showQuestion() {
+  if (current >= questions.length) {
+    showFinish();
+    return;
+  }
+
+  const isAlreadySolved = viewing < current;
+  const q = questions[viewing];
+
+  document.getElementById("progress").textContent =
+    `Feladat ${viewing + 1} / ${questions.length}`;
+
+  const solvedBadge = document.getElementById("solvedInfo");
+  if (isAlreadySolved) {
+    solvedBadge.classList.remove("hidden");
+  } else {
+    solvedBadge.classList.add("hidden");
+  }
+
+  document.getElementById("questionTitle").textContent = q.title;
+  document.getElementById("sequence").textContent = q.sequence;
+  document.getElementById("message").textContent = "";
+
+  const area = document.getElementById("answers");
+  area.innerHTML = "";
+
+  if (q.type === "draw") {
+    renderDrawingTask(area, isAlreadySolved);
+  } else {
+    q.answers.forEach(answer => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = answer;
+      if (isAlreadySolved) {
+        btn.disabled = true;
+      } else {
+        btn.onclick = () => checkAnswer(answer);
+      }
+      area.appendChild(btn);
+    });
+  }
+
+  updateNavButtons();
+  checkLock();
+}
+
+function renderDrawingTask(area, isAlreadySolved) {
+  const box = document.createElement("div");
+  box.className = "draw-box";
+
+  const colors = [
+    { name: "Zöld", hex: "#2ecc71" },
+    { name: "Piros", hex: "#e74c3c" },
+    { name: "Arany", hex: "#f4d58b" },
+    { name: "Kék", hex: "#3498db" },
+    { name: "Fehér", hex: "#ffffff" },
+    { name: "Barna", hex: "#8e5a2b" }
+  ];
+
+  let activeColor = colors[0].hex;
+  let hasDrawn = false;
+
+  const palette = document.createElement("div");
+  palette.className = "palette";
+
+  colors.forEach((c, idx) => {
+    const cBtn = document.createElement("button");
+    cBtn.type = "button";
+    cBtn.className = "color-btn" + (idx === 0 ? " active" : "");
+    cBtn.style.backgroundColor = c.hex;
+    cBtn.title = c.name;
+    cBtn.onclick = () => {
+      activeColor = c.hex;
+      palette.querySelectorAll(".color-btn").forEach(b => b.classList.remove("active"));
+      cBtn.classList.add("active");
+    };
+    palette.appendChild(cBtn);
+  });
+
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "clear-btn";
+  clearBtn.textContent = "Törlés";
+  palette.appendChild(clearBtn);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 440;
+  canvas.height = 240;
+  const ctx = canvas.getContext("2d");
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 4;
+
+  if (savedDrawingData) {
+    const img = new Image();
+    img.onload = () => ctx.drawImage(img, 0, 0);
+    img.src = savedDrawingData;
+    hasDrawn = true;
+  }
+
+  let drawing = false;
+
+  function getCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  }
+
+  function startDraw(e) {
+    if (isAlreadySolved) return;
+    drawing = true;
+    hasDrawn = true;
+    const pos = getCoords(e);
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+  }
+
+  function moveDraw(e) {
+    if (!drawing || isAlreadySolved) return;
+    e.preventDefault();
+    const pos = getCoords(e);
+    ctx.strokeStyle = activeColor;
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+  }
+
+  function stopDraw() {
+    if (!drawing) return;
+    drawing = false;
+    try {
+      savedDrawingData = canvas.toDataURL();
+    } catch (e) {}
+  }
+
+  canvas.addEventListener("mousedown", startDraw);
+  canvas.addEventListener("mousemove", moveDraw);
+  window.addEventListener("mouseup", stopDraw);
+
+  canvas.addEventListener("touchstart", startDraw, { passive: true });
+  canvas.addEventListener("touchmove", moveDraw, { passive: false });
+  canvas.addEventListener("touchend", stopDraw);
+
+  clearBtn.onclick = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasDrawn = false;
+    savedDrawingData = null;
+  };
+
+  const doneBtn = document.createElement("button");
+  doneBtn.type = "button";
+  doneBtn.className = "main";
+  doneBtn.textContent = "Elkészült a rajz! 🎄";
+  doneBtn.disabled = isAlreadySolved;
+  doneBtn.onclick = () => {
+    if (!hasDrawn) {
+      document.getElementById("message").textContent =
+        "Rajzoljatok előbb egy karácsonyfát a vászonra (vagy húzzatok rá pár vonalat, ha papírra rajzoltatok)! 🎨";
+      return;
+    }
+    playSuccessSound();
+    current++;
+    viewing = current;
+    showQuestion();
+  };
+
+  box.appendChild(palette);
+  box.appendChild(canvas);
+  box.appendChild(doneBtn);
+  area.appendChild(box);
+}
+
+function checkAnswer(answer) {
+  if (viewing < current) return;
+  if (Date.now() < lockedUntil) return;
+
+  if (answer === questions[current].correct) {
+    playSuccessSound();
+    current++;
+    viewing = current;
+    showQuestion();
+  } else {
+    playErrorSound();
+    lockedUntil = Date.now() + 60000;
+    try {
+      localStorage.setItem("artLock", lockedUntil);
+    } catch (e) {}
+    document.getElementById("message").textContent =
+      "Ez most nem sikerült! A műhely ajtaja bezárult 60 másodpercre (közben visszanézhettek a korábbi feladatokra). 🔒";
+    checkLock();
+  }
+}
+
+function checkLock() {
+  const isAlreadySolved = viewing < current;
+  const buttons = document.querySelectorAll("#answers button");
+  const timer = document.getElementById("timer");
+
+  clearInterval(timerInterval);
+  updateNavButtons();
+
+  if (isAlreadySolved) {
+    buttons.forEach(btn => btn.disabled = true);
+    timer.classList.add("hidden");
+    return;
+  }
+
+  function update() {
+    const remaining = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+
+    if (remaining > 0) {
+      buttons.forEach(btn => btn.disabled = true);
+      timer.classList.remove("hidden");
+      timer.textContent = `Új próbálkozás ${remaining} másodperc múlva`;
+    } else {
+      buttons.forEach(btn => btn.disabled = false);
+      timer.classList.add("hidden");
+      clearInterval(timerInterval);
+      try {
+        localStorage.removeItem("artLock");
+      } catch (e) {}
+    }
+    updateNavButtons();
+  }
+
+  update();
+  timerInterval = setInterval(update, 250);
+}
+
+function showFinish() {
+  clearInterval(timerInterval);
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("finish").classList.remove("hidden");
+}
+</script>
+</body>
+</html>
