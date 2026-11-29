@@ -142,7 +142,7 @@
     canvas {
       width: 100%;
       max-width: 440px;
-      height: 240px;
+      height: 250px;
       background: #0d1f30;
       border: 2px solid #d5bd83;
       border-radius: 14px;
@@ -150,6 +150,30 @@
       cursor: crosshair;
       display: block;
       margin: 0 auto 10px auto;
+    }
+
+    .checklist {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 8px 0 12px;
+    }
+
+    .check-pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      border: 1px solid rgba(200, 180, 127, 0.45);
+      background: rgba(23, 45, 64, 0.7);
+      color: #c3d2dc;
+    }
+
+    .check-pill.ok {
+      border-color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.2);
+      color: #a7f3d0;
+      font-weight: bold;
     }
 
     .nav-row {
@@ -280,12 +304,12 @@ const questions = [
   {
     type: "draw",
     title: "3. feladat – Rajzolás",
-    sequence: "„Rajzoljatok egy karácsonyfát, amelyen legalább háromféle dísz van, a tetején csillag ragyog, alatta pedig egy ajándék várja a Mikulást!”"
+    sequence: "„Rajzoljatok egy zöld karácsonyfát, amelyen legalább háromféle dísz van, a tetején sárga csillag ragyog, alatta pedig egy piros ajándék várja a Mikulást!”"
   }
 ];
 
-let current = 0; // A legelső még meg nem oldott feladat indexe
-let viewing = 0; // Az éppen megjelenített feladat indexe
+let current = 0;
+let viewing = 0;
 let lockedUntil = 0;
 try {
   lockedUntil = Number(localStorage.getItem("artLock") || 0);
@@ -425,6 +449,119 @@ function showQuestion() {
   checkLock();
 }
 
+function isBrownColor(r, g, b, hexColor) {
+  if (hexColor && hexColor.toLowerCase() === "#8e5a2b") return true;
+  // Barna árnyalatok (pl. #8e5a2b és hasonló meleg, közepes-sötét barna tónusok)
+  return r > 90 && r < 185 && g > 45 && g < 130 && b < 95 && r > g && g > b;
+}
+
+function inspectCanvasElements(canvas, strokes) {
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  const imgData = ctx.getImageData(0, 0, w, h).data;
+
+  // Felső zóna (a fa csúcsa / csillag helye): felső 35%
+  const topLimit = Math.floor(h * 0.35);
+  // Középső/fa zóna: 20% - 75%
+  const treeTop = Math.floor(h * 0.20);
+  const treeBottom = Math.floor(h * 0.75);
+  // Alsó zóna (a fa alja / ajándék helye): alsó 32%
+  const bottomStart = Math.floor(h * 0.68);
+
+  let topBrightOrStarPixels = 0;
+  let topStrokeCount = 0;
+  let bottomPixels = 0;
+  let bottomStrokeCount = 0;
+  let bottomMinX = w, bottomMaxX = 0, bottomMinY = h, bottomMaxY = 0;
+
+  // Díszek figyelése a fa zónájában (különböző díszszínek vagy különálló díszvonások/gömbök)
+  const ornamentColors = new Set();
+  let ornamentStrokes = 0;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const r = imgData[idx];
+      const g = imgData[idx + 1];
+      const b = imgData[idx + 2];
+      const a = imgData[idx + 3];
+
+      // Háttér (#0d1f30 -> r:13, g:31, b:48) megkülönböztetése
+      const isDrawn = a > 40 && (Math.abs(r - 13) > 18 || Math.abs(g - 31) > 18 || Math.abs(b - 48) > 18);
+      if (!isDrawn) continue;
+
+      if (y <= topLimit) {
+        const isStarLike = (r > 170 && g > 140) || (r > 200 && g > 180 && b > 100);
+        if (isStarLike) {
+          topBrightOrStarPixels++;
+        }
+      }
+
+      if (y >= treeTop && y <= treeBottom) {
+        const isRed = r > 175 && g < 110 && b < 110;
+        const isGold = r > 185 && g > 155 && b < 170;
+        const isBlue = b > 165 && r < 120;
+        const isWhite = r > 215 && g > 215 && b > 215;
+
+        if (isRed) ornamentColors.add("red");
+        if (isGold) ornamentColors.add("gold");
+        if (isBlue) ornamentColors.add("blue");
+        if (isWhite) ornamentColors.add("white");
+      }
+
+      // Ajándék az alsó zónában: barna színt nem érzékeljük ajándékként
+      if (y >= bottomStart && !isBrownColor(r, g, b, null)) {
+        bottomPixels++;
+        if (x < bottomMinX) bottomMinX = x;
+        if (x > bottomMaxX) bottomMaxX = x;
+        if (y < bottomMinY) bottomMinY = y;
+        if (y > bottomMaxY) bottomMaxY = y;
+      }
+    }
+  }
+
+  for (const s of strokes) {
+    if (!s.points || s.points.length === 0) continue;
+    let minY = h, maxY = 0;
+    for (const pt of s.points) {
+      if (pt.y < minY) minY = pt.y;
+      if (pt.y > maxY) maxY = pt.y;
+    }
+    if (minY <= topLimit) topStrokeCount++;
+
+    const isBrownStroke = isBrownColor(0, 0, 0, s.color);
+    if (maxY >= bottomStart && !isBrownStroke) {
+      bottomStrokeCount++;
+    }
+
+    const midY = (minY + maxY) / 2;
+    if (midY >= treeTop && midY <= treeBottom) {
+      const col = (s.color || "").toLowerCase();
+      if (col === "#e74c3c" || col === "#f4d58b" || col === "#3498db" || col === "#ffffff") {
+        ornamentStrokes++;
+      }
+    }
+  }
+
+  const bottomWidth = bottomMaxX > bottomMinX ? bottomMaxX - bottomMinX : 0;
+  const bottomHeight = bottomMaxY > bottomMinY ? bottomMaxY - bottomMinY : 0;
+
+  const hasTopStar = topBrightOrStarPixels >= 18 || (topStrokeCount >= 1 && topBrightOrStarPixels >= 8);
+  const ornamentCount = Math.max(ornamentColors.size, ornamentStrokes >= 3 ? 3 : ornamentStrokes);
+  const hasDecorations = ornamentCount >= 3;
+  const hasBottomGift =
+    bottomPixels >= 45 ||
+    (bottomStrokeCount >= 2 && bottomWidth >= 24 && bottomHeight >= 16);
+
+  return {
+    hasTopStar,
+    hasDecorations,
+    ornamentCount,
+    hasBottomGift
+  };
+}
+
 function renderDrawingTask(area, isAlreadySolved) {
   const box = document.createElement("div");
   box.className = "draw-box";
@@ -438,16 +575,17 @@ function renderDrawingTask(area, isAlreadySolved) {
     { name: "Barna", hex: "#8e5a2b" }
   ];
 
-  let activeColor = colors[0].hex;
-  let hasDrawn = false;
+  let activeColor = colors[2].hex;
+  const strokes = [];
+  let currentStroke = null;
 
   const palette = document.createElement("div");
   palette.className = "palette";
 
-  colors.forEach((c, idx) => {
+  colors.forEach((c) => {
     const cBtn = document.createElement("button");
     cBtn.type = "button";
-    cBtn.className = "color-btn" + (idx === 0 ? " active" : "");
+    cBtn.className = "color-btn" + (c.hex === activeColor ? " active" : "");
     cBtn.style.backgroundColor = c.hex;
     cBtn.title = c.name;
     cBtn.onclick = () => {
@@ -464,19 +602,49 @@ function renderDrawingTask(area, isAlreadySolved) {
   clearBtn.textContent = "Törlés";
   palette.appendChild(clearBtn);
 
+  const checklist = document.createElement("div");
+  checklist.className = "checklist";
+
+  const starPill = document.createElement("span");
+  starPill.className = "check-pill";
+  starPill.textContent = "⭐ Csillag a tetején";
+
+  const decoPill = document.createElement("span");
+  decoPill.className = "check-pill";
+  decoPill.textContent = "🎀 Díszek (0/3)";
+
+  const giftPill = document.createElement("span");
+  giftPill.className = "check-pill";
+  giftPill.textContent = "🎁 Ajándék alatta";
+
+  checklist.appendChild(starPill);
+  checklist.appendChild(decoPill);
+  checklist.appendChild(giftPill);
+
   const canvas = document.createElement("canvas");
   canvas.width = 440;
-  canvas.height = 240;
+  canvas.height = 250;
   const ctx = canvas.getContext("2d");
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.lineWidth = 4;
 
+  function refreshStatus() {
+    const status = inspectCanvasElements(canvas, strokes);
+    starPill.classList.toggle("ok", status.hasTopStar);
+    decoPill.classList.toggle("ok", status.hasDecorations);
+    decoPill.textContent = `🎀 Díszek (${Math.min(status.ornamentCount, 3)}/3)`;
+    giftPill.classList.toggle("ok", status.hasBottomGift);
+    return status;
+  }
+
   if (savedDrawingData) {
     const img = new Image();
-    img.onload = () => ctx.drawImage(img, 0, 0);
+    img.onload = () => {
+      ctx.drawImage(img, 0, 0);
+      refreshStatus();
+    };
     img.src = savedDrawingData;
-    hasDrawn = true;
   }
 
   let drawing = false;
@@ -496,24 +664,30 @@ function renderDrawingTask(area, isAlreadySolved) {
   function startDraw(e) {
     if (isAlreadySolved) return;
     drawing = true;
-    hasDrawn = true;
     const pos = getCoords(e);
+    currentStroke = { color: activeColor, points: [pos] };
+    strokes.push(currentStroke);
     ctx.beginPath();
     ctx.moveTo(pos.x, pos.y);
+    refreshStatus();
   }
 
   function moveDraw(e) {
     if (!drawing || isAlreadySolved) return;
     e.preventDefault();
     const pos = getCoords(e);
+    if (currentStroke) currentStroke.points.push(pos);
     ctx.strokeStyle = activeColor;
     ctx.lineTo(pos.x, pos.y);
     ctx.stroke();
+    refreshStatus();
   }
 
   function stopDraw() {
     if (!drawing) return;
     drawing = false;
+    currentStroke = null;
+    refreshStatus();
     try {
       savedDrawingData = canvas.toDataURL();
     } catch (e) {}
@@ -529,8 +703,10 @@ function renderDrawingTask(area, isAlreadySolved) {
 
   clearBtn.onclick = () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    hasDrawn = false;
+    strokes.length = 0;
     savedDrawingData = null;
+    document.getElementById("message").textContent = "";
+    refreshStatus();
   };
 
   const doneBtn = document.createElement("button");
@@ -539,11 +715,28 @@ function renderDrawingTask(area, isAlreadySolved) {
   doneBtn.textContent = "Elkészült a rajz! 🎄";
   doneBtn.disabled = isAlreadySolved;
   doneBtn.onclick = () => {
-    if (!hasDrawn) {
+    const status = refreshStatus();
+    if (!status.hasTopStar && !status.hasDecorations && !status.hasBottomGift) {
       document.getElementById("message").textContent =
-        "Rajzoljatok előbb egy karácsonyfát a vászonra (vagy húzzatok rá pár vonalat, ha papírra rajzoltatok)! 🎨";
+        "Rajzoljatok csillagot a tetejére, legalább 3 díszt a fára, és egy színes ajándékot alá! ⭐🎀🎁";
       return;
     }
+    if (!status.hasTopStar) {
+      document.getElementById("message").textContent =
+        "Még hiányzik a csillag (vagy ragyogó fény) a fa tetejéről! ⭐";
+      return;
+    }
+    if (!status.hasDecorations) {
+      document.getElementById("message").textContent =
+        "Rajzoljatok még díszeket a fára (legalább 3 színes díszt/gömböt)! 🎀";
+      return;
+    }
+    if (!status.hasBottomGift) {
+      document.getElementById("message").textContent =
+        "Még hiányzik az ajándék a fa alól (ne barna színnel rajzoljátok)! 🎁";
+      return;
+    }
+
     playSuccessSound();
     current++;
     viewing = current;
@@ -551,9 +744,11 @@ function renderDrawingTask(area, isAlreadySolved) {
   };
 
   box.appendChild(palette);
+  box.appendChild(checklist);
   box.appendChild(canvas);
   box.appendChild(doneBtn);
   area.appendChild(box);
+  refreshStatus();
 }
 
 function checkAnswer(answer) {
